@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import math
+import os
 import time
 from collections import deque
 from pathlib import Path
@@ -31,6 +32,9 @@ MODEL_FILES = {
     "dynamic": "linewatch_cnn_int8_dynamic.onnx",
     "static": "linewatch_cnn_int8_static.onnx",
 }
+# Limits for a public host: each live viewer gets its own simulator.
+MAX_LIVE = int(os.environ.get("LINEWATCH_MAX_LIVE", "20"))
+LIVE_LIMIT_S = int(os.environ.get("LINEWATCH_LIVE_LIMIT_S", "900"))
 
 
 class Inference:
@@ -238,6 +242,7 @@ def make_app(external=False):
     runs = dict(load_runs("test", None))
     inference = Inference()
     recordings, catalog = make_catalog(runs, inference, external)
+    active = 0
 
     async def index(request):
         return web.FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
@@ -257,15 +262,26 @@ def make_app(external=False):
         key = request.match_info["run"]
         if key not in runs:
             raise web.HTTPNotFound()
+        nonlocal active
         ws = web.WebSocketResponse(heartbeat=15, max_msg_size=256)
         await ws.prepare(request)
+        if active >= MAX_LIVE:
+            await ws.send_json({"error": "The live demo is full right now. Choose Replay or try again in a few minutes."})
+            await ws.close()
+            return ws
+        active += 1
         feed = LiveFeed(runs[key], inference, external)
         try:
-            await feed.stream(ws)
+            async with asyncio.timeout(LIVE_LIMIT_S):
+                await feed.stream(ws)
+        except TimeoutError:
+            if not ws.closed:
+                await ws.send_json({"error": f"Live session ended after {LIVE_LIMIT_S // 60} minutes. Reconnect to keep watching."})
         except (OSError, ModbusException, ValueError, RuntimeError):
             if not ws.closed:
                 await ws.send_json({"error": "Modbus connection lost. Check the simulator and reconnect."})
         finally:
+            active -= 1
             await feed.close()
         return ws
 
@@ -279,8 +295,9 @@ def make_app(external=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default=HOST, help="Address to serve the UI on (0.0.0.0 in a container)")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8080")))
     parser.add_argument("--external", action="store_true",
                         help="Read live data from a separately running simulator.py on port 15020")
     args = parser.parse_args()
-    web.run_app(make_app(args.external), host=HOST, port=args.port)
+    web.run_app(make_app(args.external), host=args.host, port=args.port)

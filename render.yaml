@@ -1,0 +1,14 @@
+# Render Blueprint: deploys the demo UI only. Each live viewer gets a private
+# simulator inside this container, so no other service is needed.
+services:
+  - type: web
+    name: linewatch
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/catalog
+    envVars:
+      - key: LINEWATCH_MAX_LIVE
+        value: "20"
+      - key: LINEWATCH_LIVE_LIMIT_S
+        value: "900"

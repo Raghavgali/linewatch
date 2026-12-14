@@ -56,6 +56,8 @@ python edge_service.py           # terminal 2, metrics on 127.0.0.1:9108
 python simulator.py --freeze-at 15 --freeze-seconds 5   # replay with a frozen sensor
 ```
 
+**Hosted demo.** `render.yaml` deploys the demo UI alone on Render's free plan. The image's default command serves the UI on `$PORT`. A public host caps live sessions at 20 at a time (`LINEWATCH_MAX_LIVE`) and ends each one after 15 minutes (`LINEWATCH_LIVE_LIMIT_S`). Replay mode has no limit.
+
 ## Sensor registers
 
 Eight input registers (function code 4) from address 0, one unsigned 16-bit word each. The layout lives in [registers.py](registers.py), shared by the simulator, the edge service and the UI.
@@ -132,6 +134,7 @@ Inside the service, one prediction takes about 0.25–1 ms. Most of that is Pyth
 ```
 docker-compose.yml        the five services
 Dockerfile                one slim runtime image (no torch) for simulator, edge service and UI
+render.yaml               Render Blueprint for the hosted demo UI
 registers.py              Modbus layout, encode and decode
 simulator.py              Modbus TCP server replaying synthetic changeovers
 edge_service.py           polling, freshness, inference, metrics

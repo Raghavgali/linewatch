@@ -17,3 +17,6 @@ ENV PYTHONUNBUFFERED=1 \
     ORT_DISABLE_TELEMETRY=1
 RUN useradd --system --no-create-home linewatch
 USER linewatch
+
+# Default: the demo UI. Hosts such as Render set PORT; Compose overrides this per service.
+CMD ["sh", "-c", "exec python dashboard.py --host 0.0.0.0 --port ${PORT:-8080}"]
