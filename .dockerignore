@@ -1,0 +1,9 @@
+.venv
+__pycache__
+*.ipynb
+*.png
+.ipynb_checkpoints
+grafana
+prometheus
+docker-compose.yml
+Dockerfile

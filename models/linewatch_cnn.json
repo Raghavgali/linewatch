@@ -1,0 +1,25 @@
+{
+  "model_file": "linewatch_cnn_fp32.onnx",
+  "input_name": "readings",
+  "input_dtype": "float32",
+  "input_shape": [
+    "batch",
+    6,
+    10
+  ],
+  "sensor_order": [
+    "red",
+    "green",
+    "blue",
+    "temperature_c",
+    "ph",
+    "conductivity_25c_us_cm"
+  ],
+  "time_order": "oldest first, newest last",
+  "sample_interval_s": 1,
+  "scaling": "inside the model",
+  "output_name": "beer_fraction_pct",
+  "output_scale": "0-100 percent",
+  "switch_cutoff_pct": 99.71439361572266,
+  "ready_threshold_pct": 99.5
+}

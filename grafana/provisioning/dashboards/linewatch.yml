@@ -1,0 +1,9 @@
+# Load every dashboard JSON file from /var/lib/grafana/dashboards at startup.
+apiVersion: 1
+providers:
+  - name: Linewatch
+    folder: Linewatch
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

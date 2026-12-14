@@ -1,0 +1,9 @@
+# Prometheus scrapes the edge service's /metrics endpoint.
+global:
+  scrape_interval: 2s       # readings arrive once a second; 2 s keeps the dashboard close to live
+  evaluation_interval: 2s
+
+scrape_configs:
+  - job_name: linewatch-edge
+    static_configs:
+      - targets: ["edge:9108"]   # Compose service name and metrics port

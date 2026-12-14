@@ -1,0 +1,84 @@
+# Linewatch: simulated sensor -> edge service -> Prometheus -> Grafana, plus the demo UI.
+# All data is synthetic. Start with: docker compose up --build
+#
+#   Demo UI      http://localhost:8080
+#   Grafana      http://localhost:3000   (opens the Linewatch dashboard, no login)
+#   Prometheus   http://localhost:9090
+#   Edge metrics http://localhost:9108/metrics
+#
+# Host ports are bound to 127.0.0.1 so nothing is exposed beyond this machine.
+
+x-linewatch-image: &linewatch-image
+  build: .
+  image: linewatch:local
+
+services:
+  simulator:
+    <<: *linewatch-image
+    command: ["python", "simulator.py", "--split", "test"]
+    environment:
+      LINEWATCH_MODBUS_BIND: 0.0.0.0  # accept connections from other containers
+    healthcheck:
+      # Healthy once the Modbus TCP port accepts connections.
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 15020), 1)"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    restart: unless-stopped
+
+  edge:
+    <<: *linewatch-image
+    command: ["python", "edge_service.py"]
+    environment:
+      LINEWATCH_MODBUS_HOST: simulator  # Compose's DNS name for the simulator container
+      LINEWATCH_METRICS_HOST: 0.0.0.0   # let Prometheus reach /metrics
+    ports:
+      - "127.0.0.1:9108:9108"
+    depends_on:
+      simulator:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - edge
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s  # Prometheus scrapes every 2 s
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/linewatch.json
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      # Mount only these two, so Grafana keeps its own empty alerting/ and plugins/ folders.
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # Codex's demo UI. Each browser tab gets its own private simulator inside this
+  # container, so its Play / Freeze controls never disturb the edge pipeline above.
+  # dashboard.py binds 127.0.0.1 by default; here it must listen on 0.0.0.0.
+  ui:
+    <<: *linewatch-image
+    command:
+      - python
+      - -c
+      - "from aiohttp import web; import dashboard; web.run_app(dashboard.make_app(), host='0.0.0.0', port=8080)"
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped

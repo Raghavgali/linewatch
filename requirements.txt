@@ -1,0 +1,18 @@
+pymodbus==3.11.4
+aiohttp>=3.11,<4
+prometheus-client  # edge service /metrics endpoint
+
+# Notebook, data exploration, and evaluation
+ipykernel
+matplotlib
+numpy
+pandas
+scikit-learn
+xgboost
+torch  # 1D CNN experiment in the notebook only; the edge service runs ONNX
+
+# ONNX export and runtime
+onnx
+onnxruntime
+onnxscript  # needed by torch.onnx.export
+skl2onnx
