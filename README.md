@@ -2,6 +2,8 @@
 
 An edge inference service for a brewery water-to-beer changeover. A simulated inline sensor serves readings over Modbus TCP. A Python service polls it, checks that each reading is fresh, runs a small ONNX model on the last 10 seconds, and recommends when the line can switch from drain to product. Prometheus and Grafana watch the service. The whole stack runs with one `docker compose up`.
 
+**Live demo:** https://linewatch-ef74.onrender.com. It runs on a free host that sleeps when idle, so the first load can take about a minute.
+
 > **All data here is synthetic.** The sensor readings come from `generate_changeovers.py`, a simulation informed by published optical, pH and conductivity measurements (sources in [data/README.md](data/README.md)). No real plant, line or customer data is used. Results measure performance against that simulation only.
 
 ## Architecture
